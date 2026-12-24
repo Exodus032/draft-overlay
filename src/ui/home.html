@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Draft Picks</title>
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+  <main>
+    <h1>Whose champion pool should we draft from?</h1>
+    <form id="form">
+      <label class="riot">Riot ID
+        <input id="riot-id" placeholder="Name#TAG" autocomplete="off" spellcheck="false" maxlength="32" required>
+      </label>
+      <label>Region
+        <select id="region"></select>
+      </label>
+      <button id="save" class="primary" type="submit">Load my games</button>
+      <p id="message" role="status"></p>
+    </form>
+    <button id="detected" type="button" hidden></button>
+    <dl>
+      <div><dt>Ranked games</dt><dd id="games"></dd></div>
+      <div><dt>League client</dt><dd id="client"></dd></div>
+    </dl>
+    <button id="preview" class="secondary" type="button"></button>
+  </main>
+  <script src="home.js"></script>
+</body>
+</html>

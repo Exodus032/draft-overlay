@@ -1,0 +1,45 @@
+{
+  "name": "league-draft-picks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Champion select overlay that ranks picks from your own ranked history",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  },
+  "productName": "Draft Picks",
+  "author": "lukab",
+  "build": {
+    "appId": "gg.draftpicks.overlay",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "icon": "src/ui/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "Draft-Picks-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Draft-Picks-Portable-${version}.${ext}"
+    }
+  }
+}

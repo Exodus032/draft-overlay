@@ -1,0 +1,45 @@
+body { background: var(--page); font-size: 14px; line-height: 20px; }
+
+main { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+h1 { font-size: 16px; line-height: 24px; font-weight: 500; }
+
+form { display: grid; grid-template-columns: 1fr 96px; gap: 12px 8px; }
+label { display: grid; gap: 4px; font-size: 12px; line-height: 16px; color: var(--secondary); }
+
+input, select {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  font: 400 14px/20px 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+select { padding: 0 8px; }
+input::placeholder { color: var(--muted); }
+input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
+.primary, .secondary {
+  height: 36px;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: background-color 140ms var(--ease), opacity 140ms var(--ease);
+}
+.primary { grid-column: 1 / -1; color: #171717; background: var(--text); }
+.primary:hover { background: #fff; }
+.primary:disabled { opacity: 0.5; }
+.secondary { background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+.secondary:hover { background: #2b2b2e; }
+.secondary:disabled { opacity: 0.5; }
+
+#message { grid-column: 1 / -1; min-height: 16px; font-size: 12px; line-height: 16px; color: var(--secondary); }
+#message.bad { color: #f0787b; }
+
+#detected { align-self: flex-start; font-size: 12px; line-height: 16px; color: var(--accent); }
+#detected:hover { text-decoration: underline; }
+
+dl { border-top: 1px solid var(--hairline); padding-top: 12px; display: grid; gap: 4px; }
+dl div { display: flex; justify-content: space-between; }
+dt { color: var(--secondary); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,116 @@
+#panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--page);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding-left: 4px;
+  -webkit-app-region: drag;
+}
+h1 { flex: 1; font-size: 14px; line-height: 20px; font-weight: 500; }
+
+.icon {
+  -webkit-app-region: no-drag;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+  transition: color 140ms var(--ease), background-color 140ms var(--ease);
+}
+.icon:hover { color: var(--text); background: var(--raised); }
+.icon:disabled { opacity: 0.4; }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+#roles { display: flex; gap: 4px; }
+#roles button {
+  flex: 1 1 auto;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  transition: color 140ms var(--ease), background-color 140ms var(--ease);
+}
+#roles button:hover { color: var(--text); }
+#roles button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+#enemies { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+#enemies:empty { display: none; }
+#enemies p { flex: 1; min-width: 0; color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#enemies button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  overflow: hidden;
+  opacity: 0.55;
+  transition: opacity 140ms var(--ease);
+}
+#enemies button:hover { opacity: 1; }
+#enemies button[aria-pressed='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--page), 0 0 0 3px var(--accent); }
+#enemies img { display: block; width: 100%; height: 100%; }
+
+#picks { display: flex; flex-direction: column; gap: 4px; }
+
+.pick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  column-gap: 12px;
+  align-items: center;
+  height: 84px;
+  padding: 0 12px;
+  background: var(--card);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.pick::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  pointer-events: none;
+}
+.pick.hovered::after { box-shadow: inset 0 0 0 1px var(--accent); }
+
+.face { width: 40px; height: 40px; border-radius: 8px; background: var(--raised); }
+.text { min-width: 0; }
+.name { font-size: 14px; line-height: 20px; font-weight: 500; }
+.line { color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.line .good { color: var(--win); }
+.line .bad { color: var(--loss); }
+
+.side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.win { font-size: 20px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Last ten games on the champion, newest on the right: up is a win, down is a loss. */
+.form { display: flex; gap: 2px; height: 12px; }
+.form i { width: 2px; height: 6px; border-radius: 1px; background: var(--win); }
+.form i.loss { margin-top: 6px; background: var(--loss); }
+
+/* The first pick is the one with artwork. */
+.pick.first { grid-template-columns: 1fr auto; align-items: end; height: 160px; padding: 12px; }
+.pick.first .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.pick.first .shade { position: absolute; inset: 0; background: linear-gradient(to top, rgb(15 15 16 / 0.94) 20%, rgb(15 15 16 / 0.72) 48%, rgb(15 15 16 / 0) 80%); }
+.pick.first .text, .pick.first .side { position: relative; }
+.pick.first .name { font-size: 16px; }
+.pick.first .line { color: #c9c9cd; }
+.pick.first .win { font-size: 28px; line-height: 28px; color: var(--accent); }
+
+.note { padding: 24px 12px; color: var(--secondary); text-align: center; }
+
+footer { padding: 0 4px; color: var(--muted); }
