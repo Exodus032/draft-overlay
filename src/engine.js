@@ -1,19 +1,15 @@
 'use strict';
-// Ranks champions for one draft. Everything is added up in log-odds, and every
-// personal record is shrunk toward what we would expect without it, so 2-0 on a
-// champion never outranks 159-136.
+// Ranks champions for one draft: your records, plus what src/draft.js reads from both
+// teams. Everything is added up in log-odds, and every personal record is shrunk toward
+// what we would expect without it, so 2-0 on a champion never outranks 159-136.
 
-const ROLES = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
-
-const logit = (p) => Math.log(p / (1 - p));
-const sigmoid = (x) => 1 / (1 + Math.exp(-x));
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-const shrink = (w, n, mean, k) => (w + mean * k) / (n + k);
+const { ROLES, laneEdge, readDraft } = require('./draft');
+const { logit, sigmoid, clamp, shrink } = require('./odds');
 
 // How many "expected" games each kind of record has to outweigh. A beta-binomial fit
 // over three seasons of real records puts champions at 60 to 90 and matchups at 150 or
 // more. Matchups are kept lower on purpose, so your own history into an enemy shows.
-const K = { champion: 60, laneYou: 40, laneAny: 60, laneGlobal: 150, enemyTeam: 60, score: 20 };
+const K = { champion: 60, laneYou: 40, laneAny: 60, enemyTeam: 60, score: 20 };
 const UNFAMILIAR = 5;
 const OFF_ROLE = 0.4;
 const PREV_SEASON = [0.25, 0.12];
@@ -100,14 +96,11 @@ function championStrength(model, base, id, role) {
   const score = scoreN ? champ.score : null;
   const perf = scoreN ? clamp(0.1 * (score - base.score) * (scoreN / (scoreN + K.score)), -0.15, 0.15) : 0;
 
-  return { strength: logit(wr) + perf, inRole, score, meta };
+  return { strength: logit(wr) + perf, inRole, score };
 }
 
-function laneMatchup(model, base, id, role, enemy, strength, meta) {
-  const global = model.counters[`${id}:${role}`]?.[enemy];
-  const metaWr = meta?.wr ?? 0.5;
-  const globalWr = global ? shrink(global.w, global.n, metaWr, K.laneGlobal) : metaWr;
-  const globalDelta = logit(globalWr) - logit(metaWr);
+function laneMatchup(model, base, id, role, enemy, strength) {
+  const { global, delta: globalDelta } = laneEdge(model, id, role, enemy);
 
   const you = { w: 0, n: 0 };
   const now = model.champs[id]?.vs[enemy];
@@ -123,7 +116,7 @@ function laneMatchup(model, base, id, role, enemy, strength, meta) {
   const restW = any.w - (now?.w ?? 0);
   const anyDelta = logit(shrink(restW, restN, base.overall, K.laneAny)) - logit(base.overall);
 
-  return { delta: globalDelta + youDelta + anyDelta, you, global: global ?? null };
+  return { delta: globalDelta + youDelta + anyDelta, you, global };
 }
 
 /** Your results on this champion with these enemies anywhere on the other team. */
@@ -157,14 +150,17 @@ function metaPool(model, role) {
     .map(([id]) => ({ id: Number(id), games: 0 }));
 }
 
-function recommend(model, { role, enemies = [], lane = null, unavailable = new Set(), pickable = null, limit = 4 }) {
+function recommend(model, draft) {
+  const { role, enemies = [], lane = null, unavailable = new Set(), pickable = null, limit = 4 } = draft;
   const base = playerBaseline(model);
+  const judge = readDraft(model, draft);
   const open = ({ id }) => !unavailable.has(id) && (!pickable || pickable.has(id));
 
   const rate = ({ id }) => {
-    const { strength, inRole, score, meta } = championStrength(model, base, id, role);
-    const matchup = lane ? laneMatchup(model, base, id, role, lane, strength, meta) : null;
-    const total = strength + (matchup?.delta ?? 0);
+    const { strength, inRole, score } = championStrength(model, base, id, role);
+    const matchup = lane ? laneMatchup(model, base, id, role, lane, strength) : null;
+    const read = judge(id);
+    const total = strength + (matchup?.delta ?? 0) + read.delta;
     const win = sigmoid(total + enemyTeam(model, id, enemies, lane, sigmoid(strength)));
     const champ = model.champs[id];
     return {
@@ -174,6 +170,7 @@ function recommend(model, { role, enemies = [], lane = null, unavailable = new S
       role: { w: inRole.w, n: inRole.n },
       score,
       lane: matchup && { you: matchup.you, global: matchup.global },
+      reasons: read.reasons,
       form: model.games.filter((g) => g.c === id).slice(0, 10).map((g) => g.win).reverse(),
     };
   };

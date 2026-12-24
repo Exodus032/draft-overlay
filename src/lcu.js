@@ -23,11 +23,18 @@ async function findInstall() {
   return 'C:/Riot Games/League of Legends';
 }
 
+const roleOf = (player) => ROLE[player.assignedPosition?.toLowerCase()] ?? null;
+
 /** Turns the client's session into what the ranking needs. */
 function readSession(session) {
   const me = session.myTeam.find((p) => p.cellId === session.localPlayerCellId);
   const actions = session.actions.flat();
   const enemies = session.theirTeam.filter((p) => p.championId > 0);
+  // Allies count from the moment they show a champion, the ranking follows when they change it.
+  const allies = session.myTeam
+    .filter((p) => p !== me)
+    .map((p) => ({ id: p.championId || p.championPickIntent, role: roleOf(p) }))
+    .filter((p) => p.id > 0);
   const unavailable = new Set([
     ...actions.filter((a) => a.type === 'ban' && a.completed).map((a) => a.championId),
     ...(session.bans?.myTeamBans ?? []),
@@ -40,12 +47,13 @@ function readSession(session) {
   unavailable.delete(0);
   unavailable.delete(-1);
   return {
-    role: ROLE[me?.assignedPosition?.toLowerCase()] ?? null,
+    role: me ? roleOf(me) : null,
     current: me?.championId || me?.championPickIntent || null,
+    banning: actions.some((a) => a.type === 'ban' && !a.completed && a.actorCellId === session.localPlayerCellId),
+    allies: allies.map((p) => p.id),
+    allyRoles: Object.fromEntries(allies.filter((p) => p.role).map((p) => [p.id, p.role])),
     enemies: enemies.map((p) => p.championId),
-    enemyRoles: Object.fromEntries(
-      enemies.filter((p) => ROLE[p.assignedPosition?.toLowerCase()]).map((p) => [p.championId, ROLE[p.assignedPosition.toLowerCase()]]),
-    ),
+    enemyRoles: Object.fromEntries(enemies.filter(roleOf).map((p) => [p.championId, roleOf(p)])),
     unavailable,
   };
 }

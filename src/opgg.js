@@ -7,6 +7,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { ROLES, championPool, metaPool } = require('./engine');
+const matchups = require('./matchups.json');
 
 const API = 'https://lol-api-summoner.op.gg/api';
 const HEADERS = {
@@ -18,6 +19,7 @@ const REGIONS = ['euw', 'eune', 'na', 'kr', 'br', 'jp', 'lan', 'las', 'oce', 'tr
 const SEASON_STATS = '{"game_type":"RANKED","season_id":';
 const HOUR = 3600e3;
 const META_TTL = 24 * HOUR;
+const META_VERSION = 2; // raise when fetchMeta stores something new
 const COUNTER_TTL = 72 * HOUR;
 const PAGE_LIMIT = 60;
 
@@ -133,6 +135,7 @@ class OpGG {
     this.cache = null;
     this.model = null;
     this.pending = null;
+    this.saving = Promise.resolve();
   }
 
   /** Reads the last saved data, so picks are ready before any request finishes. */
@@ -147,7 +150,12 @@ class OpGG {
     return this.model;
   }
 
-  async save() {
+  /** Saves one after another, since several loads can finish together. */
+  save() {
+    return (this.saving = this.saving.catch(() => {}).then(() => this.write()));
+  }
+
+  async write() {
     await fs.mkdir(path.dirname(this.cacheFile), { recursive: true });
     await fs.writeFile(this.cacheFile + '.tmp', JSON.stringify(this.cache));
     await fs.rename(this.cacheFile + '.tmp', this.cacheFile);
@@ -205,7 +213,8 @@ class OpGG {
   }
 
   async fetchMeta() {
-    if (this.cache.meta && Date.now() - this.cache.meta.at < META_TTL) return;
+    const old = this.cache.meta;
+    if (old?.version === META_VERSION && Date.now() - old.at < META_TTL) return;
     const pages = await Promise.all(ROLES.map((r) => pageData(`https://op.gg/lol/champions?position=${r.toLowerCase()}`)));
     const champs = {}, idByKey = {}, roles = {};
     for (const c of jsonAt(pages[0], find(pages[0], '[{"key":"aatrox","id":', 'champion list'))) {
@@ -217,10 +226,12 @@ class OpGG {
       if (at < 0) throw new Error(`OP.GG page layout changed: ${role} tier list not found`);
       roles[role] = {};
       for (const c of jsonAt(pages[i], at)) {
-        roles[role][idByKey[c.key]] = { wr: c.positionWinRate / 100, rate: c.positionRoleRate, rank: c.positionRank };
+        roles[role][idByKey[c.key]] = {
+          wr: c.positionWinRate / 100, rate: c.positionRoleRate, rank: c.positionRank, pick: c.positionPickRate,
+        };
       }
     });
-    this.cache.meta = { at: Date.now(), champs, idByKey, roles };
+    this.cache.meta = { version: META_VERSION, at: Date.now(), champs, idByKey, roles };
   }
 
   /** Global lane matchups for the champions that could be suggested in a role. */
@@ -261,7 +272,7 @@ class OpGG {
       season: { ...stats.current.total },
       champs: structuredClone(stats.current.champs),
       enemy: structuredClone(stats.current.enemy),
-      games, meta,
+      games, meta, matchups,
       counters: Object.fromEntries(Object.entries(counters).map(([k, v]) => [k, v.vs])),
     };
     const champ = (id) => (model.champs[id] ??= { w: 0, n: 0, score: 0, vs: {} });

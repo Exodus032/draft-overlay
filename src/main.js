@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, nativeTheme, scree
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROLES, assignRoles, recommend } = require('./engine');
+const { junglePlan, countControl, banTargets } = require('./draft');
 const { LeagueClient, findInstall } = require('./lcu');
 const { OpGG, REGIONS, findSummoner, parseRiotId } = require('./opgg');
 const { clientWindow, foregroundWindow } = require('./win32');
@@ -13,7 +14,8 @@ const WIDTH = 304;
 const REFRESH_AFTER = 5 * 60e3;
 const ICON = path.join(__dirname, 'ui/icon.png');
 const PRELOAD = path.join(__dirname, 'preload.js');
-const SAMPLE_ENEMIES = [103, 121, 222, 412]; // Ahri, Kha'Zix, Jinx, Thresh
+const SAMPLE_ALLIES = { TOP: 516, JUNGLE: 254, MID: 134, ADC: 145, SUPPORT: 89 }; // Ornn, Vi, Syndra, Kai'Sa, Leona
+const SAMPLE_ENEMIES = [103, 5, 222, 412]; // Ahri, Xin Zhao, Jinx, Thresh
 const SAMPLE_BANS = [238, 157]; // Zed, Yasuo
 
 let overlay, home, tray, league;
@@ -21,6 +23,7 @@ let data = null;        // the current account's games, null until an account is
 let detected = null;    // account signed in to the League client
 let preview = false;
 let draft = null;       // what the client shows right now
+let ranked = {};        // last ranking, reused until the draft or the data changes
 let choice = {};        // role and lane opponent the user clicked, for this draft only
 let error = null;
 let clientStatus = 'closed';
@@ -32,6 +35,20 @@ const saveSettings = () => fs.writeFileSync(settingsFile(), JSON.stringify(setti
 
 // ---------- views ----------
 
+/** Picks and jungle plan for the current draft. The client is polled far more often than it changes. */
+function rank(model, situation) {
+  const { unavailable, pickable, ...rest } = situation;
+  const key = JSON.stringify([rest, [...unavailable], pickable && [...pickable]]);
+  if (ranked.model !== model || ranked.key !== key) {
+    const plan = situation.role === 'JUNGLE' ? junglePlan(model, situation) : null;
+    const picks = recommend(model, situation);
+    const likely = situation.current ? [situation.current] : picks.slice(0, 3).map((p) => p.id);
+    const bans = situation.banning ? banTargets(model, situation, likely) : [];
+    ranked = { model, key, result: { picks, plan, bans, control: countControl(model, situation) } };
+  }
+  return ranked.result;
+}
+
 function overlayView() {
   const model = data?.model;
   const role = choice.role ?? draft?.role ?? null;
@@ -39,18 +56,24 @@ function overlayView() {
 
   const { champs } = model.meta;
   const show = (id) => ({ id, name: champs[id]?.name ?? `Champion ${id}`, img: champs[id]?.img ?? null });
-  const placed = assignRoles(draft.enemies, model.meta, draft.enemyRoles);
-  const guess = draft.enemies.find((id) => placed[id] === role) ?? null;
   const picked = choice.lane !== undefined && (choice.lane === null || draft.enemies.includes(choice.lane));
-  const lane = picked ? choice.lane : guess;
+  const known = { ...draft.enemyRoles };
+  if (picked && choice.lane) {
+    for (const id of draft.enemies) if (known[id] === role) delete known[id];
+    known[choice.lane] = role;
+  }
+  const enemyRoles = assignRoles(draft.enemies, model.meta, known);
+  const lane = picked ? choice.lane : draft.enemies.find((id) => enemyRoles[id] === role) ?? null;
+  const allyRoles = assignRoles(draft.allies, model.meta, draft.allyRoles);
 
-  const picks = role
-    ? recommend(model, { ...draft, role, lane }).map((p) => ({
-      ...p, ...show(p.id), splash: splash(champs[p.id]?.img), hovered: p.id === draft.current,
-    }))
-    : [];
+  const { picks = [], bans = [], plan, control } = role ? rank(model, { ...draft, role, lane, enemyRoles, allyRoles }) : {};
   return {
-    role, lane: lane && show(lane), picks, error,
+    role, lane: lane && show(lane), plan, control, error,
+    bans: bans.map((b) => ({ ...b, ...show(b.id) })),
+    picks: picks.map((p, i) => ({
+      ...p, ...show(p.id), splash: splash(champs[p.id]?.img), hovered: p.id === draft.current,
+      reasons: p.reasons.slice(0, i === 0 ? 3 : 2).map(({ delta, text }) => ({ good: delta > 0, text })),
+    })),
     enemies: draft.enemies.map((id) => ({ ...show(id), lane: id === lane })),
     games: model.season.n, fetchedAt: model.fetchedAt, refreshing: Boolean(data.pending),
   };
@@ -160,9 +183,12 @@ function sampleDraft() {
   const counts = {};
   for (const g of data?.model?.games ?? []) counts[g.r] = (counts[g.r] ?? 0) + 1;
   const main = ROLES.reduce((a, b) => ((counts[b] ?? 0) > (counts[a] ?? 0) ? b : a), 'MID');
+  const team = Object.entries(SAMPLE_ALLIES).filter(([role]) => role !== main);
+  const allies = team.map(([, id]) => id);
   return {
     role: main, current: null, enemies: SAMPLE_ENEMIES, enemyRoles: {},
-    unavailable: new Set([...SAMPLE_ENEMIES, ...SAMPLE_BANS]), pickable: null,
+    allies, allyRoles: Object.fromEntries(team.map(([role, id]) => [id, role])),
+    unavailable: new Set([...allies, ...SAMPLE_ENEMIES, ...SAMPLE_BANS]), pickable: null,
   };
 }
 
@@ -330,7 +356,7 @@ function listen() {
   ipcMain.on('home', showHome);
   ipcMain.on('preview', (_, on) => setPreview(Boolean(on)));
   ipcMain.on('height', (_, value) => {
-    height = Math.min(Math.max(Math.ceil(value), 120), 800);
+    height = Math.min(Math.max(Math.ceil(value), 120), 880);
     if (overlay.isVisible()) overlay.setBounds({ ...overlay.getBounds(), width: WIDTH, height });
   });
   ipcMain.handle('account', (_, input) => setAccount(input));

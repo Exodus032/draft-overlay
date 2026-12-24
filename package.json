@@ -1,13 +1,14 @@
 {
   "name": "league-draft-picks",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Champion select overlay that ranks picks from your own ranked history",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-builder --win"
+    "research": "node tools/research.js",
+    "dist": "electron-builder --win --publish never"
   },
   "devDependencies": {
     "electron": "^45.8.2",

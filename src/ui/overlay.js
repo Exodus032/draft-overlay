@@ -46,6 +46,35 @@ function form(results) {
   return node;
 }
 
+/** Why this draft suits the champion or not, strongest first. */
+function reasonList(reasons) {
+  if (!reasons.length) return '';
+  return el('ul', 'reasons', ...reasons.map(({ good, text }) => el('li', good ? 'plus' : 'minus', text)));
+}
+
+/** Shown while it is your turn to ban. */
+function banRows(bans) {
+  if (!bans?.length) return [];
+  return [el('p', 'side-name', 'Worth a ban'), ...bans.map((ban) => {
+    const reason = el('p', 'line', ban.text);
+    reason.title = ban.text;
+    return el('div', 'ban', image(ban.img, '', ban.name), reason);
+  })];
+}
+
+/** Your lanes when you jungle, and how both teams compare on crowd control. */
+function planLines({ plan, control }) {
+  const line = (label, text) => el('p', 'line', el('span', 'side-name', label), ` ${text}`);
+  const lines = [];
+  if (plan?.strong) lines.push(line(`Strong side ${plan.strong.lane}`, plan.strong.why));
+  if (plan?.weak) lines.push(line(`Weak side ${plan.weak.lane}`, plan.weak.why));
+  if (control) {
+    const catchable = control.slippery ? `, ${control.slippery} hard to catch` : '';
+    lines.push(line('Crowd control', `${control.ours} of yours, ${control.theirs} of theirs${catchable}`));
+  }
+  return lines;
+}
+
 function pickCard(pick, index, view) {
   const first = index === 0;
   const card = el('article', `pick${first ? ' first' : ''}${pick.hovered ? ' hovered' : ''}`);
@@ -53,8 +82,8 @@ function pickCard(pick, index, view) {
   const win = el('div', 'win', percent(pick.win));
   win.title = 'Estimated chance to win';
   const side = el('div', 'side', first ? el('p', 'line', 'Est. win chance') : '', win, form(pick.form));
-  if (first) card.append(image(pick.splash, 'art'), el('div', 'shade'), text, side);
-  else card.append(image(pick.img, 'face'), text, side);
+  if (first) card.append(image(pick.splash, 'art'), el('div', 'shade'), text, side, reasonList(pick.reasons));
+  else card.append(image(pick.img, 'face'), text, side, reasonList(pick.reasons));
   return card;
 }
 
@@ -84,6 +113,8 @@ function render() {
   const view = current;
   for (const button of $('roles').children) button.setAttribute('aria-pressed', button.dataset.role === view.role);
   $('enemies').replaceChildren(...enemyRow(view));
+  $('bans').replaceChildren(...banRows(view.bans));
+  $('plan').replaceChildren(...planLines(view));
   $('picks').replaceChildren(...(view.picks?.length
     ? view.picks.map((pick, i) => pickCard(pick, i, view))
     : [el('p', 'note', note(view))]));
